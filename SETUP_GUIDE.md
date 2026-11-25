@@ -2,7 +2,7 @@
 
 > Catálogo digital mobile-first para vendedores informales. El vendedor crea su tienda en segundos, sube una foto y la IA redacta título y descripción. El cierre de venta ocurre por WhatsApp + transferencia (Alias/CBU).
 
-Versión actual: `0.8.0-beta`
+Versión actual: `0.8.1-beta`
 
 ---
 
@@ -57,6 +57,8 @@ Versión actual: `0.8.0-beta`
 - Encabezado con el tema y el logo de la tienda (o un ícono si no tiene), más efectos decorativos (`SnowEffect` en Navidad, `LeafEffect` en Naturaleza) y un adorno sobre el ícono según el tema (🎅, 🌻, 🕊️).
 - Ficha con ubicación y aviso de contacto directo. Si la tienda cargó su zona, la ubicación es un link **"Ver en el mapa"** que abre Google Maps en esa zona (búsqueda por texto, sin API key).
 - **Sin traducción automática:** la página se declara en español (`lang="es"`) y marcada como no traducible (`translate="no"`, `class="notranslate"` y `<meta name="google" content="notranslate">` en `index.html`), para que el traductor del navegador no cambie el nombre de la tienda ni los títulos de los productos.
+- **Sin zoom ni selección de texto** (en toda la app): no se puede hacer zoom con dos dedos, con doble toque ni con el pellizco del touchpad (Ctrl +/- del teclado sí), ni seleccionar texto por accidente. En los campos de los formularios se puede escribir, seleccionar y pegar normalmente. Alias, CBU y links se copian con sus botones.
+- **Modales** (detalle, pago, foto completa, y en el panel configuración, alta de producto, venta y "Destacar y ordenar"): mientras hay uno abierto, la página de atrás queda quieta (no se desliza ni se puede "tirar para recargar"); al cerrarlo vuelve a la misma posición.
 - **Catálogo:** los productos vendidos **no** se muestran al público.
   - **Vista grande:** grilla 1→4 columnas, 12 productos por página. Click en la card la expande in-place (imagen 4:5 + descripción completa).
   - **Vista compacta:** grilla 2→6 columnas, 24 productos por página. Card con foto, título, precio y un único botón ("Comprar", o "Consultar" si la tienda ocultó Comprar). Click en la card abre el detalle.
@@ -121,7 +123,9 @@ src/
     LoggerContext.jsx     addLog(message, type), clearLogs
   hooks/
     useImageUrl.js        Resuelve una key de R2 a URL mostrable (logo)
+    useModal.js           Comportamiento de todo modal: junta useCloseOnBack y useScrollLock
     useCloseOnBack.js     "Atrás" del celular cierra el modal abierto (CloseWatcher)
+    useScrollLock.js      La página de atrás no se desliza mientras hay un modal abierto
   pages/
     ShopView.jsx          Tienda pública
   services/
@@ -132,6 +136,7 @@ src/
     themes.js             Temas (clases de Tailwind por zona), temas especiales con fecha y resolución del tema efectivo (resolveTheme)
     image.js              compressImage: redimensionado/recompresión en el navegador
     maps.js               getMapsSearchUrl: link de Google Maps para la zona de la tienda
+    preventZoom.js        Cancela el zoom que el viewport y touch-action no cubren (Safari y touchpad)
     productOrder.js       Orden "Recomendados": destacados (featuredRank), resto por más nuevos y "al final" (demoted)
 netlify/functions/
   analyze-image.js        IA: foto → título/descripción/categoría

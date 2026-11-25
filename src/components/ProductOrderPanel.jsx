@@ -3,7 +3,7 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { X, Star, ArrowDownToLine, GripVertical, Search } from 'lucide-react';
-import { useCloseOnBack } from '../hooks/useCloseOnBack';
+import { useModal } from '../hooks/useModal';
 import { isFeatured, isDemoted, hasPlacement, compareShopOrder, compareRecent } from '../utils/productOrder';
 
 const formatPrice = (price) => `$${Number(price).toLocaleString()}`;
@@ -117,7 +117,7 @@ const ProductOrderPanel = ({ products, views, initialViewKey = 'all', onClose, o
     viewsWithProducts.some(view => view.key === initialViewKey) ? initialViewKey : 'all'
   );
 
-  useCloseOnBack(true, onClose);
+  useModal(true, onClose);
 
   const dragSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),

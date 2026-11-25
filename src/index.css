@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Se usa como una app, no como un documento: sin zoom con dos dedos ni con doble toque
+   (lo completan el viewport de index.html y src/utils/preventZoom.js)... */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   @apply bg-gray-50 text-gray-900;
+  /* ...y sin seleccionar texto por accidente. Alias, CBU y links se copian con sus botones. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* En los campos sí: hay que poder escribir, seleccionar y pegar (en iPhone, sin esto no se puede escribir) */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
 }

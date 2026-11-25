@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getShopProducts, updateProductStatus, updateProductsPlacement } from '../services/db';
 import { getImageUrl } from '../services/storage';
 import { themes, DEFAULT_THEME } from '../utils/themes';
-import { useCloseOnBack } from '../hooks/useCloseOnBack';
+import { useModal } from '../hooks/useModal';
 import { useLogger } from '../context/LoggerContext';
 import { isFeatured, isDemoted, hasPlacement, compareShopOrder, compareRecent, getTopFeaturedRank, reorderFeaturedRanks } from '../utils/productOrder';
 import ProductOrderPanel from './ProductOrderPanel';
@@ -270,11 +270,11 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxProduct]);
 
-  // "Atrás" del celular cierra el modal de más arriba en vez de salir del sitio
-  useCloseOnBack(Boolean(selectedProductView), closeProductView);
-  useCloseOnBack(Boolean(selectedProduct), () => setSelectedProduct(null));
-  useCloseOnBack(Boolean(lightboxProduct), () => setLightboxProduct(null));
-  useCloseOnBack(soldModalOpen, () => setSoldModalOpen(false));
+  // Modales: "atrás" del celular cierra el de más arriba y la página de atrás no se desliza mientras haya uno abierto
+  useModal(Boolean(selectedProductView), closeProductView);
+  useModal(Boolean(selectedProduct), () => setSelectedProduct(null));
+  useModal(Boolean(lightboxProduct), () => setLightboxProduct(null));
+  useModal(soldModalOpen, () => setSoldModalOpen(false));
 
   // --- Destacados y "al final" (orden de la tienda, ver utils/productOrder.js) ---
   // Se aplica primero en pantalla y se guarda en Firestore; si falla, se vuelve atrás.
