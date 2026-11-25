@@ -16,6 +16,7 @@ import { useImageUrl } from './hooks/useImageUrl';
 import { resolveTheme } from './utils/themes';
 import { getMapsSearchUrl } from './utils/maps';
 import { useModal } from './hooks/useModal';
+import { useThemeColor } from './hooks/useThemeColor';
 import SnowEffect from './components/SnowEffect';
 import LeafEffect from './components/LeafEffect';
 
@@ -52,6 +53,8 @@ const Dashboard = () => {
   // El panel usa el mismo tema que la tienda pública (se actualiza en vivo al cambiarlo en Personalizar).
   // resolveTheme aplica el tema por defecto si no hay tema o si un tema especial ya caducó.
   const theme = resolveTheme(shopData);
+  // La barra del navegador también toma el color del tema (en el login y el alta de tienda queda el de la marca)
+  useThemeColor(shopData ? theme.themeColor : null);
   const shopUrl = userProfile?.shopId ? `${window.location.origin}/shop/${userProfile.shopId}` : '';
 
   useEffect(() => {

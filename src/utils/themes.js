@@ -6,6 +6,9 @@
 //   badge / backButton  → círculo del ícono de tienda y botón "Volver" del encabezado
 //   pill / pillAlt      → pastilla activa de categoría y de orden/vista/paginación
 //   ring                → anillo de la card expandida
+//   themeColor          → color de la barra del navegador en el celular (meta theme-color, ver useThemeColor).
+//                           Hex literal, acorde al encabezado: el del medio si el degradé es horizontal,
+//                           el de arriba si es vertical (es el que queda pegado a la barra)
 //   snow / leaf         → efecto animado del encabezado
 //   badgeEmoji          → adorno sobre el ícono/logo del encabezado de la tienda (opcional)
 //   special             → tema de temporada/evento (ver getSpecialWindow). Sin `special`, el tema está siempre disponible:
@@ -28,6 +31,7 @@ export const themes = {
     pill: "bg-[#252D61] text-white border-[#252D61]",
     pillAlt: "bg-[#5A99CB] text-white border-[#5A99CB]",
     ring: "ring-blue-500",
+    themeColor: "#5c4bea", // entre blue-600 y purple-600
     snow: false
   },
   dark: {
@@ -44,6 +48,7 @@ export const themes = {
     pill: "bg-indigo-500 text-white border-indigo-500",
     pillAlt: "bg-gray-600 text-white border-gray-500",
     ring: "ring-indigo-400",
+    themeColor: "#111827", // gray-900, entre gray-800 y negro
     snow: false
   },
   christmas: {
@@ -60,6 +65,7 @@ export const themes = {
     pill: "bg-red-600 text-white border-red-600",
     pillAlt: "bg-green-700 text-white border-green-700",
     ring: "ring-red-500",
+    themeColor: "#dc2626", // red-600, arriba del degradé vertical
     snow: true,
     badgeEmoji: "🎅",
     special: { month: 12 }
@@ -78,6 +84,7 @@ export const themes = {
     pill: "bg-green-700 text-white border-green-700",
     pillAlt: "bg-emerald-500 text-white border-emerald-500",
     ring: "ring-green-500",
+    themeColor: "#0d8e51", // entre green-600 y emerald-700
     snow: false,
     leaf: true,
     badgeEmoji: "🌻"
@@ -96,6 +103,7 @@ export const themes = {
     pill: "bg-pink-600 text-white border-pink-600",
     pillAlt: "bg-pink-400 text-white border-pink-400",
     ring: "ring-pink-400",
+    themeColor: "#ec4899", // pink-500, el centro del degradé
     snow: false
   },
   sunset: {
@@ -112,6 +120,7 @@ export const themes = {
     pill: "bg-violet-600 text-white border-violet-600",
     pillAlt: "bg-pink-500 text-white border-pink-500",
     ring: "ring-pink-500",
+    themeColor: "#f4845f", // entre amber-400 y pink-500: el borde de arriba del degradé diagonal
     snow: false
   },
   minimal: {
@@ -128,6 +137,7 @@ export const themes = {
     pill: "bg-gray-900 text-white border-gray-900",
     pillAlt: "bg-gray-600 text-white border-gray-600",
     ring: "ring-gray-900",
+    themeColor: "#ffffff", // encabezado blanco
     snow: false
   },
   // Visita del Papa León XIV a la Argentina (8 al 11/11/2026): disponible hasta una semana después.
@@ -146,6 +156,7 @@ export const themes = {
     pill: "bg-sky-500 text-white border-sky-500",
     pillAlt: "bg-amber-400 text-sky-950 border-amber-400",
     ring: "ring-amber-400",
+    themeColor: "#7dd3fc", // sky-300, arriba del degradé vertical
     snow: false,
     badgeEmoji: "🕊️",
     special: { until: "2026-11-18" }

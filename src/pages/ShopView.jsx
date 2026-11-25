@@ -10,6 +10,7 @@ import { getMapsSearchUrl } from '../utils/maps';
 import SnowEffect from '../components/SnowEffect';
 import LeafEffect from '../components/LeafEffect';
 import { useImageUrl } from '../hooks/useImageUrl';
+import { useThemeColor } from '../hooks/useThemeColor';
 
 const ShopView = () => {
   const { shopId, productId } = useParams();
@@ -21,6 +22,8 @@ const ShopView = () => {
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
   const logoUrl = useImageUrl(shop?.logo);
+  // La barra del navegador del celular toma el color del tema de la tienda
+  useThemeColor(shop ? resolveTheme(shop).themeColor : null);
 
   const isOwner = user && shop && user.uid === shop.ownerId;
 

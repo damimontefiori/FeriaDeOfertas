@@ -2,7 +2,7 @@
 
 > Catálogo digital mobile-first para vendedores informales. El vendedor crea su tienda en segundos, sube una foto y la IA redacta título y descripción. El cierre de venta ocurre por WhatsApp + transferencia (Alias/CBU).
 
-Versión actual: `0.9.0-beta`
+Versión actual: `0.9.1-beta`
 
 ---
 
@@ -36,7 +36,7 @@ Versión actual: `0.9.0-beta`
     - **Zona en Google Maps:** texto libre con barrio o localidad (no la dirección exacta). Tiene un link "Probar en el mapa" para verificar qué muestra Maps. Solo se carga desde Datos (no en el onboarding).
   - **Personalizar** (cada cambio se guarda al instante, por tienda):
     - **Logo:** subir, cambiar o quitar. Se guarda como PNG (máx. 512 px, conserva la transparencia) y se muestra en el encabezado de la tienda y del panel. El logo reemplazado o quitado se borra de R2.
-    - **Tema** (con vista previa). Colorea encabezado, fondo, filtros, orden y paginación, tanto en la tienda pública como en el panel del vendedor (el panel cambia en vivo al elegirlo).
+    - **Tema** (con vista previa). Colorea encabezado, fondo, filtros, orden y paginación, tanto en la tienda pública como en el panel del vendedor (el panel cambia en vivo al elegirlo). También la barra del navegador del celular (`theme-color`), con un color acorde al encabezado del tema; en el login y el alta de tienda queda el azul de la marca.
       - **Regulares**, siempre disponibles: `classic` (Original, **tema por defecto**), `dark` (Oscuro), `nature` (Naturaleza, con hojas), `pink` (Rosa), `sunset` (Atardecer) y `minimal` (Minimalista).
       - **Especiales**, solo durante su fecha y en una sección aparte ("Temas especiales", con "Hasta el DD/MM"); fuera de fecha no se muestran: `christmas` (Navidad, con nieve) **solo en diciembre** de cada año, y `pope` (Visita del Papa 🕊️, celeste, blanco y dorado) por la visita de León XIV a la Argentina (8 al 11/11/2026), **hasta el 18/11/2026 inclusive**.
       - **Caducidad:** cuando termina la fecha de un tema especial, la tienda (y su panel) vuelve al tema por defecto. La elección no revive la temporada siguiente: si en diciembre de 2027 quiere Navidad, el vendedor la elige de nuevo. Las fechas se calculan con el calendario argentino.
@@ -131,6 +131,7 @@ src/
     useModal.js           Comportamiento de todo modal: junta useCloseOnBack y useScrollLock
     useCloseOnBack.js     "Atrás" del celular cierra el modal abierto (CloseWatcher)
     useScrollLock.js      La página de atrás no se desliza mientras hay un modal abierto
+    useThemeColor.js      Barra del navegador del celular con el color del tema (meta theme-color)
   pages/
     ShopView.jsx          Tienda pública
   services/
