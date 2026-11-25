@@ -2,7 +2,7 @@
 
 > Catálogo digital mobile-first para vendedores informales. El vendedor crea su tienda en segundos, sube una foto y la IA redacta título y descripción. El cierre de venta ocurre por WhatsApp + transferencia (Alias/CBU).
 
-Versión actual: `0.8.1-beta`
+Versión actual: `0.9.0-beta`
 
 ---
 
@@ -47,6 +47,7 @@ Versión actual: `0.8.1-beta`
 - **Estado por defecto al crear un producto:** "Nuevo" si todos los productos disponibles de la tienda son nuevos; si no, el del último producto creado (recuerda la última opción elegida, en cualquier dispositivo). Tienda sin productos: "Usado". Al editar se respeta el estado del producto.
 - **Botón "atrás" del celular:** con el modal de configuración o el de alta/edición de producto abierto, "atrás" lo cierra en vez de salir del sitio (igual que en el catálogo, ver 2.2).
 - **Gestión de productos:** crear, editar, borrar, marcar **Vendido** (nota opcional del comprador + `soldAt`), volver a **Disponible** y compartir por WhatsApp. En la vista compacta, el botón "Gestionar" abre el detalle con todas estas acciones.
+- **Fotos del producto:** hasta **3** por producto; la primera es la **portada** (la que se ve en las cards, la que analiza "Autocompletar con IA" y la que aparece al compartir el link). En el alta y la edición se pueden elegir varias de una vez (si se eligen de más, se agregan las primeras y avisa), quitar cualquiera y tocar "Hacer portada" para pasar una adelante. Se comprimen al elegirlas, igual que antes: JPEG de hasta 1200 px con calidad 0.8; solo si la foto comprimida pasa los 300 KB (fotos con mucho detalle) se reintenta con 0.7, para ahorrar espacio en R2 y que WhatsApp la acepte en la vista previa. Al guardar una edición, las fotos quitadas se borran de R2.
 - **Destacar y ordenar productos:** para dar protagonismo a algunos productos sin tener que ordenar todo el catálogo.
   - **Destacar** (estrella): el producto se ve primero, en su categoría y en "Todos". Se hace con un toque en la ⭐ que el dueño ve sobre la foto de cada card (vista grande y compacta) o desde el panel. Lo último que se destaca queda arriba de los demás destacados.
   - **Al final**: el producto se ve después de todos los demás (los vendidos siguen siendo los últimos). El dueño ve el aviso "Al final" en la card.
@@ -60,14 +61,16 @@ Versión actual: `0.8.1-beta`
 - **Sin zoom ni selección de texto** (en toda la app): no se puede hacer zoom con dos dedos, con doble toque ni con el pellizco del touchpad (Ctrl +/- del teclado sí), ni seleccionar texto por accidente. En los campos de los formularios se puede escribir, seleccionar y pegar normalmente. Alias, CBU y links se copian con sus botones.
 - **Modales** (detalle, pago, foto completa, y en el panel configuración, alta de producto, venta y "Destacar y ordenar"): mientras hay uno abierto, la página de atrás queda quieta (no se desliza ni se puede "tirar para recargar"); al cerrarlo vuelve a la misma posición.
 - **Catálogo:** los productos vendidos **no** se muestran al público.
-  - **Vista grande:** grilla 1→4 columnas, 12 productos por página. Click en la card la expande in-place (imagen 4:5 + descripción completa).
-  - **Vista compacta:** grilla 2→6 columnas, 24 productos por página. Card con foto, título, precio y un único botón ("Comprar", o "Consultar" si la tienda ocultó Comprar). Click en la card abre el detalle.
+  - **Vista grande:** grilla 1→4 columnas, 12 productos por página. Click en la card la expande in-place (imagen 4:5 + descripción completa). Con más de una foto, la card es un carrusel: se desliza con el dedo (o con flechas en la compu) y unos puntos indican la foto; "Ver foto completa" abre en la foto que se estaba viendo.
+  - **Vista compacta:** grilla 2→6 columnas, 24 productos por página. Card con la portada (y un contador de fotos si tiene más de una), título, precio y un único botón ("Comprar", o "Consultar" si la tienda ocultó Comprar). Click en la card abre el detalle.
   - La vista inicial la elige la tienda; el comprador la cambia con el selector "Vista grande / Vista compacta".
   - **Paginación** con anterior/siguiente y números de página (con "…" si hay muchas); al cambiar de página se vuelve al inicio del catálogo. Cambiar filtro, orden o vista vuelve a la página 1.
 - **Filtro por categoría** (pills con contadores, en el orden que eligió el vendedor; con más de 10 categorías se muestran las 10 primeras y un botón "+N más"). Si hay productos con categoría y otros sin ella, aparece la pastilla **"Sin categoría"**: agrupa los que no tienen categoría o tienen una que ya no está en la lista de la tienda.
 - **Orden:** Recomendados / Más recientes / Precio menor / Nuevos primero. **Recomendados** (destacados primero en el orden del vendedor, después el resto por más nuevos y al final los "al final") solo aparece si la tienda destacó o mandó al final algún producto, y en ese caso es el orden por defecto; si no, el defecto es Más recientes. "Nuevos primero" solo aparece si la tienda tiene productos nuevos y usados. Los vendidos siempre quedan al final.
 - **Pastilla Nuevo/Usado:** se muestra en las cards y en el detalle, salvo que **todos** los productos disponibles sean nuevos (en ese caso no aporta nada y se oculta). Con al menos un usado se muestran todas. No requiere configuración.
-- **Detalle de producto (modal):** se abre desde la vista compacta o por deep link `/shop/:shopId/p/:productId` (se usa al compartir). Tiene las mismas acciones que la card: Comprar (si está habilitado), Preguntar y Compartir.
+- **Detalle de producto (modal):** se abre desde la vista compacta o por deep link `/shop/:shopId/p/:productId` (se usa al compartir). Tiene las mismas acciones que la card: Comprar (si está habilitado), Preguntar y Compartir. Las fotos se pasan deslizando; tocar una abre la foto completa en esa foto.
+- **Foto completa:** muestra todas las fotos del producto con contador ("2 / 3"), flechas, deslizamiento y flechas del teclado. Tocar fuera de la foto la cierra.
+- **Vista previa al compartir:** el link de un producto (`/shop/:shopId/p/:productId`), compartido por WhatsApp, Facebook, Telegram, X, etc., muestra una tarjeta con la portada, el título y "precio · descripción", como Mercado Libre. El link de la tienda (`/shop/:shopId`) muestra el logo, el nombre y la descripción. Lo arma la Edge Function `link-preview` (ver 3), así que vale para cualquier mensaje que lleve el link ("Compartir por WhatsApp" y "Preguntar por WhatsApp"). Si la tienda o el producto no se encuentran, el link se comparte igual, sin tarjeta.
 - **Botón "atrás" del celular:**
   - Con un modal abierto (detalle, pago, foto completa), "atrás" cierra el de más arriba en vez de salir del sitio. Usa `CloseWatcher` (Chrome, Edge y Samsung Internet desde la versión 120), que no agrega entradas al historial y funciona aunque el cliente no haya tocado la página.
   - **Link directo a un producto:** al llegar por `/shop/:shopId/p/:productId` se arma el historial [tienda → producto], así "atrás" (o la cruz) cierra el producto y deja al cliente en la tienda. Esto también cubre Safari/iPhone, que no tiene `CloseWatcher`.
@@ -81,13 +84,14 @@ Versión actual: `0.8.1-beta`
 ### 2.3 IA
 | Función | Endpoint | Modelo | Entrada | Salida |
 |---|---|---|---|---|
-| Autocompletar producto | `/.netlify/functions/analyze-image` | `gpt-4o-mini` (visión) | imagen base64 + `existingCategories` (opcional) | `{ title, description, category? }` |
+| Autocompletar producto | `/.netlify/functions/analyze-image` | `gpt-4o-mini` (visión) | portada en base64 + `existingCategories` (opcional) | `{ title, description, category? }` |
 | Sugerir categorías | `/.netlify/functions/suggest-categories` | `gpt-4o-mini` | lista de `{id, title, description}` | `{ categories[], assignments{productId: categoria} }` |
 
 - Ambas usan `response_format: json_object` y responden en español.
 - `analyze-image` solo pide categoría si la tienda ya tiene categorías; el cliente valida que la categoría devuelta exista antes de aplicarla.
 - `suggest-categories` pide el **mínimo** de categorías (máx. 6) y una asignación por producto. Al aceptar, la app pregunta si además quiere aplicar las asignaciones (`writeBatch`). Solo se aplican las asignaciones cuya categoría está en la lista aceptada (sin importar mayúsculas); el resto de los productos queda sin categoría.
-- Las imágenes se **comprimen en el navegador** (`utils/image.js`, canvas) antes de ir a la IA y a R2: fotos de producto a JPEG máx. 1200 px q=0.8; logos a PNG máx. 512 px.
+- Las imágenes se **comprimen en el navegador** (`utils/image.js`, canvas) antes de ir a la IA y a R2: fotos de producto a JPEG máx. 1200 px q=0.8 (0.7 si pasa los 300 KB); logos a PNG máx. 512 px.
+- "Autocompletar con IA" analiza la **portada**. Al editar, si la portada ya estaba subida, la descarga de R2 para mandarla.
 
 ---
 
@@ -110,7 +114,8 @@ src/
   main.jsx                Bootstrap de React
   components/
     CreateShop.jsx        Onboarding / alta de tienda
-    AddProduct.jsx        Modal alta+edición de producto y "Autocompletar con IA"
+    AddProduct.jsx        Modal alta+edición de producto (hasta 3 fotos, portada) y "Autocompletar con IA"
+    PhotoCarousel.jsx     Carrusel de fotos (card grande, detalle y foto completa)
     ProductList.jsx       Catálogo: vistas grande/compacta, paginación, filtros, orden y modales de detalle/compra/venta
     ProductOrderPanel.jsx Modal "Destacar y ordenar" del vendedor (destacados arrastrables, resto y al final)
     CategoryManager.jsx   Pestaña "Categorías": alta, edición, borrado, orden y sugerencia con IA
@@ -141,6 +146,8 @@ src/
 netlify/functions/
   analyze-image.js        IA: foto → título/descripción/categoría
   suggest-categories.js   IA: productos → categorías + asignaciones
+netlify/edge-functions/
+  link-preview.js         Vista previa de los links (Open Graph) para WhatsApp y redes, solo para sus bots
 ```
 
 ### Notas de diseño
@@ -193,7 +200,7 @@ netlify/functions/
 | `price` | number | sin separadores |
 | `condition` | string | `used` \| `new` |
 | `category` | string | debe existir en `shops.categories`; `''` = sin categoría |
-| `images` | string[] | keys de R2 (o URLs absolutas legacy) |
+| `images` | string[] | keys de R2 (o URLs absolutas legacy). Hasta 3; la primera es la portada |
 | `status` | string | `available` \| `pending` \| `sold` \| `inactive` |
 | `buyerInfo` | string | nota al marcar vendido |
 | `featuredRank` | number \| null | Destacado: menor = más arriba (en toda la tienda). Ausente o `null` = no destacado |
@@ -239,6 +246,9 @@ VITE_APP_VERSION=0.4.0-beta   # ignorada: vite.config.js la inyecta desde packag
 OPENAI_API_KEY=
 ```
 
+### Edge Function `link-preview` (vista previa de los links)
+No usa variables nuevas: lee en tiempo de ejecución `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY` y las `VITE_R2_*` (dominio público si existe; si no, endpoint, bucket y credenciales para firmar la URL de la foto). En Netlify tienen que estar disponibles para Functions (el alcance por defecto, "All scopes", sirve). Si faltan, los links se comparten sin tarjeta.
+
 ---
 
 ## 6. Puesta en Marcha
@@ -262,7 +272,8 @@ npm run build      # → dist/
 
 ### Netlify
 - Build: `npm run build`, publish: `dist` (ya definido en `netlify.toml`).
-- Cargar todas las variables `VITE_*` más `OPENAI_API_KEY`.
+- Cargar todas las variables `VITE_*` más `OPENAI_API_KEY`, con alcance que incluya Functions (las usa también la Edge Function `link-preview`).
+- La Edge Function `netlify/edge-functions/link-preview.js` se despliega sola (se configura en el propio archivo: `path: "/shop/*"`). Para revisar una vista previa en producción: Sharing Debugger de Facebook, o `curl -A "WhatsApp/2" <link>` y buscar `og:image` en el HTML.
 
 ---
 
@@ -274,7 +285,6 @@ npm run build      # → dist/
 4. No hay reglas de seguridad de Firestore versionadas en el repo.
 5. `orders` está implementada en `db.js` pero nunca se invoca.
 6. Sin tests automatizados y sin configuración de ESLint (`npm run lint` falla). Los `test-*.js` de prueba manual de OpenAI/funciones están en `.gitignore` (solo existen en local).
-7. El modelo soporta múltiples imágenes por producto (`images[]`), pero la UI maneja una sola y la reemplaza al editar.
-8. `getShopProducts` trae todos los productos de la tienda y filtra/ordena/pagina en cliente — no escala con catálogos muy grandes (cientos de productos).
-9. Las categorías se guardan por nombre (no hay IDs): renombrar implica reescribir los productos de esa categoría.
-10. Las imágenes que quedaron huérfanas en R2 antes de la v0.3.0 (borrados y reemplazos previos a la limpieza automática) siguen en el bucket.
+7. `getShopProducts` trae todos los productos de la tienda y filtra/ordena/pagina en cliente — no escala con catálogos muy grandes (cientos de productos).
+8. Las categorías se guardan por nombre (no hay IDs): renombrar implica reescribir los productos de esa categoría.
+9. Las imágenes que quedaron huérfanas en R2 antes de la v0.3.0 (borrados y reemplazos previos a la limpieza automática) siguen en el bucket.

@@ -6,7 +6,9 @@ import { useModal } from '../hooks/useModal';
 import { useLogger } from '../context/LoggerContext';
 import { isFeatured, isDemoted, hasPlacement, compareShopOrder, compareRecent, getTopFeaturedRank, reorderFeaturedRanks } from '../utils/productOrder';
 import ProductOrderPanel from './ProductOrderPanel';
-import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, Star, ArrowDownToLine } from 'lucide-react';
+import PhotoCarousel from './PhotoCarousel';
+import { MAX_PRODUCT_PHOTOS } from '../utils/image';
+import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, Star, ArrowDownToLine, Camera } from 'lucide-react';
 
 // Productos por página. Son múltiplos de las columnas de cada vista (grande: 1-4, compacta: 2-6)
 // para que la última fila de cada página quede completa.
@@ -49,6 +51,10 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
   const [selectedProductView, setSelectedProductView] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
   const [lightboxProduct, setLightboxProduct] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  // Foto a la vista en cada carrusel (por producto y en el detalle), para abrir la foto completa en esa misma foto.
+  // Es un ref: pasar de foto no tiene por qué volver a dibujar el catálogo.
+  const photoIndexRef = useRef({});
 
   // Sold Modal State
   const [soldModalOpen, setSoldModalOpen] = useState(false);
@@ -69,22 +75,18 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
         const idToUse = shopId || shopData?.id;
         const productsData = await getShopProducts(idToUse);
 
+        // URLs para mostrar las fotos (hasta 3; la primera es la portada). images[] guarda keys de R2;
+        // los productos viejos pueden tener una URL absoluta en images[] o en el campo legacy imageUrl.
         const productsWithImages = await Promise.all(productsData.map(async (p) => {
-          let finalImage = null;
-
-          // Determine the source path/url
-          const rawSource = p.images && p.images.length > 0
-            ? p.images[0]
-            : p.imageUrl;
-
-          if (rawSource) {
-            if (rawSource.startsWith('http')) {
-              finalImage = rawSource;
-            } else {
-              finalImage = await getImageUrl(rawSource);
-            }
-          }
-          return { ...p, finalImageUrl: finalImage };
+          const sources = (p.images && p.images.length > 0 ? p.images : (p.imageUrl ? [p.imageUrl] : []))
+            .slice(0, MAX_PRODUCT_PHOTOS);
+          // photoUrls queda alineado con images[] (null si alguna no se pudo resolver): lo usa la edición.
+          // finalImageUrls son las que se pueden mostrar.
+          const photoUrls = await Promise.all(
+            sources.map(source => (source.startsWith('http') ? source : getImageUrl(source)))
+          );
+          const finalImageUrls = photoUrls.filter(Boolean);
+          return { ...p, photoUrls, finalImageUrls, finalImageUrl: finalImageUrls[0] || null };
         }));
 
         // Ordenar: Primero los disponibles, al final los vendidos
@@ -261,8 +263,10 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
     }
   }, [activeProductId, products]);
 
+  // Escape cierra la foto completa en Safari y Firefox. Con CloseWatcher (Chrome/Edge) ya lo hace useModal:
+  // si también se cerrara acá, el mismo Escape cerraría además el modal de abajo (ej. el detalle).
   useEffect(() => {
-    if (!lightboxProduct) return;
+    if (!lightboxProduct || typeof window.CloseWatcher === 'function') return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') setLightboxProduct(null);
     };
@@ -274,6 +278,17 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
   useModal(Boolean(selectedProductView), closeProductView);
   useModal(Boolean(selectedProduct), () => setSelectedProduct(null));
   useModal(Boolean(lightboxProduct), () => setLightboxProduct(null));
+
+  // Foto completa: abre todas las fotos del producto, empezando por la que se estaba viendo
+  const openLightbox = (product, index = 0) => {
+    setLightboxIndex(Math.max(0, Math.min(index, (product.finalImageUrls?.length || 1) - 1)));
+    setLightboxProduct(product);
+  };
+
+  // El carrusel del detalle arranca siempre en la portada
+  useEffect(() => {
+    photoIndexRef.current.detail = 0;
+  }, [selectedProductView?.id]);
   useModal(soldModalOpen, () => setSoldModalOpen(false));
 
   // --- Destacados y "al final" (orden de la tienda, ver utils/productOrder.js) ---
@@ -768,6 +783,15 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
                     </span>
                   )}
                   {renderDemotedChip(product, 'bottom-1.5 left-1.5')}
+                  {/* La card compacta muestra la portada; las demás fotos están en el detalle */}
+                  {product.finalImageUrls?.length > 1 && (
+                    <span
+                      className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-black/55 text-white flex items-center gap-1"
+                      aria-label={`${product.finalImageUrls.length} fotos`}
+                    >
+                      <Camera size={10} /> {product.finalImageUrls.length}
+                    </span>
+                  )}
                 </div>
                 <div className="p-2 sm:p-2.5 w-full">
                   <h3 className="text-xs sm:text-sm font-medium text-gray-800 line-clamp-2 leading-snug min-h-[2.5em]">{product.title}</h3>
@@ -792,11 +816,11 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
           >
             <div className={`relative overflow-hidden bg-gray-100 transition-all duration-500 ${expandedProductId === product.id ? 'aspect-[4/5]' : 'aspect-square'}`}>
               {product.finalImageUrl ? (
-                <img
-                  src={product.finalImageUrl}
+                <PhotoCarousel
+                  photos={product.finalImageUrls}
                   alt={product.title}
-                  loading="lazy"
-                  className={`w-full h-full object-cover transition-transform duration-500 ${product.status === 'sold' ? 'grayscale' : 'group-hover:scale-105'}`}
+                  onIndexChange={(index) => { photoIndexRef.current[product.id] = index; }}
+                  imgClassName={`w-full h-full object-cover transition-transform duration-500 ${product.status === 'sold' ? 'grayscale' : 'group-hover:scale-105'}`}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-400 bg-gray-50">
@@ -823,7 +847,7 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
 
               {product.finalImageUrl && (
                 <button
-                  onClick={(e) => { e.stopPropagation(); setLightboxProduct(product); }}
+                  onClick={(e) => { e.stopPropagation(); openLightbox(product, photoIndexRef.current[product.id] || 0); }}
                   className="absolute bottom-2 right-2 bg-white/90 backdrop-blur-sm text-gray-700 p-1.5 rounded-full shadow-sm hover:bg-white hover:text-gray-900 transition-colors"
                   title="Ver foto completa"
                   aria-label="Ver foto completa"
@@ -950,10 +974,14 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
             <div className="overflow-y-auto">
               <div className="bg-gray-100 aspect-square relative">
                 {selectedProductView.finalImageUrl ? (
-                  <img
-                    src={selectedProductView.finalImageUrl}
+                  <PhotoCarousel
+                    key={selectedProductView.id}
+                    photos={selectedProductView.finalImageUrls}
                     alt={selectedProductView.title}
-                    className={`w-full h-full object-cover ${selectedProductView.status === 'sold' ? 'grayscale' : ''}`}
+                    eager
+                    onIndexChange={(index) => { photoIndexRef.current.detail = index; }}
+                    onPhotoClick={(index) => openLightbox(selectedProductView, index)}
+                    imgClassName={`w-full h-full object-cover cursor-zoom-in ${selectedProductView.status === 'sold' ? 'grayscale' : ''}`}
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-400">
@@ -973,7 +1001,7 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
 
                 {selectedProductView.finalImageUrl && (
                   <button
-                    onClick={() => setLightboxProduct(selectedProductView)}
+                    onClick={() => openLightbox(selectedProductView, photoIndexRef.current.detail || 0)}
                     className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm text-gray-700 p-2 rounded-full shadow-sm hover:bg-white hover:text-gray-900 transition-colors"
                     title="Ver foto completa"
                     aria-label="Ver foto completa"
@@ -1117,12 +1145,19 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
             <X size={32} />
           </button>
 
-          <img
-            src={lightboxProduct.finalImageUrl}
-            alt={lightboxProduct.title}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-full object-contain rounded-lg"
-          />
+          {/* Tocar fuera de la foto la cierra; la foto, las flechas y el deslizamiento no */}
+          <div className="w-full h-full flex items-center justify-center">
+            <PhotoCarousel
+              key={`${lightboxProduct.id}-${lightboxIndex}`}
+              photos={lightboxProduct.finalImageUrls}
+              alt={lightboxProduct.title}
+              variant="lightbox"
+              eager
+              initialIndex={lightboxIndex}
+              onPhotoClick={(index, event) => event.stopPropagation()}
+              imgClassName="max-h-[90vh] max-w-full object-contain rounded-lg"
+            />
+          </div>
         </div>
       )}
     </>

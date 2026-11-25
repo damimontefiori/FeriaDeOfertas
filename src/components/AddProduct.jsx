@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { addProduct, updateProduct } from '../services/db';
 import { uploadFile, deleteFiles } from '../services/storage';
 import { useLogger } from '../context/LoggerContext';
-import { compressImage } from '../utils/image';
+import { compressImage, MAX_PRODUCT_PHOTOS, PRODUCT_PHOTO_OPTIONS } from '../utils/image';
 import { useModal } from '../hooks/useModal';
-import { PackagePlus, X, Upload, Image as ImageIcon, Wand2, Loader2, Edit } from 'lucide-react';
+import { PackagePlus, X, Upload, ImagePlus, Wand2, Loader2, Edit } from 'lucide-react';
 
-// Devuelve el contenido del archivo en base64, sin la cabecera data:image/...
+let photoIdCounter = 0;
+const newPhotoId = () => `photo-${Date.now()}-${photoIdCounter++}`;
+
+// Devuelve el contenido del archivo (o blob) en base64, sin la cabecera data:image/...
 const readFileAsBase64 = (file) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -40,8 +43,12 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
   useModal(true, onClose);
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
-  const [files, setFiles] = useState([]);
-  const [imagePreview, setImagePreview] = useState(null);
+  const [compressing, setCompressing] = useState(false);
+  // Fotos del producto, hasta MAX_PRODUCT_PHOTOS; la primera es la portada.
+  // Ya subidas (al editar): { id, key, url }. Nuevas (comprimidas, todavía sin subir): { id, file, url }.
+  const [photos, setPhotos] = useState([]);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -59,26 +66,71 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
         condition: productToEdit.condition || 'used',
         category: productToEdit.category || ''
       });
-      if (productToEdit.finalImageUrl) {
-        setImagePreview(productToEdit.finalImageUrl);
-      }
+      // Fotos ya subidas, en su orden. Los productos viejos pueden tener solo el campo legacy imageUrl.
+      const keys = productToEdit.images?.length ? productToEdit.images : (productToEdit.imageUrl ? [productToEdit.imageUrl] : []);
+      setPhotos(keys.slice(0, MAX_PRODUCT_PHOTOS).map((key, i) => ({
+        id: newPhotoId(),
+        key,
+        url: productToEdit.photoUrls?.[i] || (key.startsWith('http') ? key : null),
+      })));
     }
   }, [productToEdit]);
 
-  const handleFileChange = async (e) => {
-    if (e.target.files && e.target.files[0]) {
-      const originalFile = e.target.files[0];
-      
-      // Comprimir imagen inmediatamente al seleccionar
-      try {
-        const compressedFile = await compressImage(originalFile);
-        setFiles([compressedFile]); // Guardamos la versión comprimida
-        setImagePreview(URL.createObjectURL(compressedFile));
-      } catch (error) {
-        console.error("Error comprimiendo imagen:", error);
-        alert("Error al procesar la imagen.");
-      }
+  // Al cerrar, se liberan las vistas previas de las fotos nuevas
+  useEffect(() => () => {
+    photosRef.current.forEach(photo => { if (photo.file) URL.revokeObjectURL(photo.url); });
+  }, []);
+
+  // Las fotos se comprimen al elegirlas (misma compresión que antes: JPEG de 1200 px, calidad 0.8)
+  const handleAddPhotos = async (e) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = ''; // permite volver a elegir la misma foto después de quitarla
+    if (selected.length === 0) return;
+
+    const free = MAX_PRODUCT_PHOTOS - photosRef.current.length;
+    if (free <= 0) return;
+    if (selected.length > free) {
+      alert(`Podés subir hasta ${MAX_PRODUCT_PHOTOS} fotos por producto. Se agrega${free === 1 ? ' la primera' : `n las primeras ${free}`}.`);
     }
+
+    setCompressing(true);
+    try {
+      const compressed = await Promise.all(selected.slice(0, free).map(file => compressImage(file, PRODUCT_PHOTO_OPTIONS)));
+      setPhotos(prev => [
+        ...prev,
+        ...compressed.map(file => ({ id: newPhotoId(), file, url: URL.createObjectURL(file) })),
+      ].slice(0, MAX_PRODUCT_PHOTOS));
+    } catch (error) {
+      console.error("Error comprimiendo imagen:", error);
+      alert("Error al procesar la imagen.");
+    } finally {
+      setCompressing(false);
+    }
+  };
+
+  const removePhoto = (id) => {
+    setPhotos(prev => {
+      const photo = prev.find(p => p.id === id);
+      if (photo?.file) URL.revokeObjectURL(photo.url);
+      return prev.filter(p => p.id !== id);
+    });
+  };
+
+  // La portada es la primera: se pasa adelante y las demás conservan su orden
+  const makeCover = (id) => {
+    setPhotos(prev => {
+      const photo = prev.find(p => p.id === id);
+      return photo ? [photo, ...prev.filter(p => p.id !== id)] : prev;
+    });
+  };
+
+  // La IA analiza la portada. Si ya estaba subida (al editar), se descarga para mandarla.
+  const getCoverBase64 = async () => {
+    const cover = photos[0];
+    if (cover.file) return readFileAsBase64(cover.file);
+    const response = await fetch(cover.url);
+    if (!response.ok) throw new Error(`No se pudo leer la foto (${response.status})`);
+    return readFileAsBase64(await response.blob());
   };
 
   const handlePriceChange = (e) => {
@@ -93,8 +145,8 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
 
   // --- LÓGICA DE IA (OpenAI vía Netlify Function) ---
   const handleMagicFill = async () => {
-    if (files.length === 0) {
-      alert("Por favor, sube una imagen primero.");
+    if (photos.length === 0 || !photos[0].url) {
+      alert("Subí una foto primero.");
       return;
     }
 
@@ -102,8 +154,8 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
     addLog("Consultando a la IA...", "info");
 
     try {
-      // 1. Leer archivo como Base64
-      const base64String = await readFileAsBase64(files[0]);
+      // 1. Leer la portada como Base64
+      const base64String = await getCoverBase64();
 
       // 2. Llamar a nuestra función backend
       // Nota: En local esto requiere 'netlify dev'. En producción funciona directo.
@@ -148,8 +200,12 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
       alert('Error: No tienes una tienda asociada.');
       return;
     }
-    if (files.length === 0 && !productToEdit) {
-      alert('Debes subir al menos una imagen del producto.');
+    if (photos.length === 0) {
+      alert('Subí al menos una foto del producto.');
+      return;
+    }
+    if (compressing) {
+      alert('Esperá a que terminen de procesarse las fotos.');
       return;
     }
 
@@ -161,24 +217,25 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
     let productSaved = false;
 
     try {
-      // 1. Subir imágenes a R2 (si hay nuevas)
-      let imageUrls = productToEdit ? (productToEdit.images || []) : [];
-
-      if (files.length > 0) {
-        for (const file of files) {
-          addLog(`Subiendo imagen: ${file.name}...`, 'info');
-          const url = await uploadFile(file);
-          uploadedKeys.push(url);
-        }
-        imageUrls = uploadedKeys; // Si sube nueva, reemplazamos la anterior (simple)
-      }
+      // 1. Subir a R2 las fotos nuevas (en paralelo); las ya subidas conservan su key. Se respeta el orden elegido.
+      const newPhotos = photos.filter(photo => photo.file);
+      if (newPhotos.length > 0) addLog(`Subiendo ${newPhotos.length} foto${newPhotos.length > 1 ? 's' : ''}...`, 'info');
+      const results = await Promise.allSettled(
+        photos.map(photo => (photo.file ? uploadFile(photo.file) : Promise.resolve(photo.key)))
+      );
+      results.forEach((result, i) => {
+        if (photos[i].file && result.status === 'fulfilled') uploadedKeys.push(result.value);
+      });
+      const failedUpload = results.find(result => result.status === 'rejected');
+      if (failedUpload) throw failedUpload.reason;
+      const images = results.map(result => result.value);
 
       // 2. Guardar producto en Firestore
       const cleanPrice = formData.price.replace(/\./g, '');
       const productData = {
         ...formData,
         price: cleanPrice,
-        images: imageUrls
+        images
       };
 
       if (productToEdit) {
@@ -190,11 +247,14 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
       }
       productSaved = true;
 
-      // 3. Con el producto ya guardado, borrar de R2 la imagen reemplazada (best-effort)
-      if (productToEdit && uploadedKeys.length > 0) {
-        deleteFiles(productToEdit.images || []).catch(err => {
-          addLog(`No se pudo borrar la imagen anterior: ${err.message}`, 'error');
-        });
+      // 3. Con el producto ya guardado, borrar de R2 las fotos que quitó (best-effort)
+      if (productToEdit) {
+        const removedKeys = (productToEdit.images || []).filter(key => !images.includes(key));
+        if (removedKeys.length > 0) {
+          deleteFiles(removedKeys).catch(err => {
+            addLog(`No se pudieron borrar las fotos quitadas: ${err.message}`, 'error');
+          });
+        }
       }
 
       if (onProductAdded) onProductAdded();
@@ -230,27 +290,88 @@ const AddProduct = ({ onClose, onProductAdded, productToEdit, shopCategories = [
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           
-          {/* Image Upload Area */}
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:bg-gray-50 transition-colors relative">
-            <input 
-              type="file" 
-              accept="image/*" 
-              onChange={handleFileChange}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-            {imagePreview ? (
-              <img src={imagePreview} alt="Preview" className="mx-auto h-48 object-contain rounded shadow-sm" />
-            ) : (
+          {/* Fotos: hasta 3, la primera es la portada */}
+          {photos.length === 0 ? (
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:bg-gray-50 transition-colors relative">
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleAddPhotos}
+                aria-label="Subir fotos del producto"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
               <div className="flex flex-col items-center text-gray-500">
-                <Upload size={40} className="mb-2 text-blue-500" />
-                <p className="font-medium">Toca para subir foto</p>
-                <p className="text-xs text-gray-400 mt-1">JPG, PNG (Máx 5MB)</p>
+                {compressing ? (
+                  <Loader2 size={40} className="mb-2 text-blue-500 animate-spin" />
+                ) : (
+                  <Upload size={40} className="mb-2 text-blue-500" />
+                )}
+                <p className="font-medium">{compressing ? 'Procesando fotos...' : 'Tocá para subir fotos'}</p>
+                <p className="text-xs text-gray-400 mt-1">Hasta {MAX_PRODUCT_PHOTOS} fotos. La primera es la portada.</p>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm font-medium text-gray-700">Fotos</span>
+                <span className="text-xs text-gray-400">{photos.length}/{MAX_PRODUCT_PHOTOS} · la primera es la portada</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {photos.map((photo, i) => (
+                  <div key={photo.id} className={`relative aspect-square rounded-lg overflow-hidden bg-gray-100 border ${i === 0 ? 'border-[#252D61] ring-1 ring-[#252D61]' : 'border-gray-200'}`}>
+                    {photo.url ? (
+                      <img src={photo.url} alt={`Foto ${i + 1}`} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-2xl">📷</div>
+                    )}
+                    {i === 0 ? (
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#252D61] text-white">Portada</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => makeCover(photo.id)}
+                        className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-white/90 text-gray-700 shadow-sm hover:bg-white"
+                      >
+                        Hacer portada
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(photo.id)}
+                      aria-label={`Quitar foto ${i + 1}`}
+                      title="Quitar foto"
+                      className="absolute top-1 right-1 p-1 rounded-full bg-black/60 text-white hover:bg-black/75 transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+                {photos.length < MAX_PRODUCT_PHOTOS && (
+                  <label className="relative aspect-square rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-500 hover:bg-gray-50 cursor-pointer text-xs font-medium transition-colors">
+                    {compressing ? (
+                      <Loader2 size={24} className="text-blue-500 mb-1 animate-spin" />
+                    ) : (
+                      <ImagePlus size={24} className="text-blue-500 mb-1" />
+                    )}
+                    {compressing ? 'Procesando...' : 'Agregar foto'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleAddPhotos}
+                      disabled={compressing}
+                      aria-label="Agregar fotos"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
 
-          {/* Botón Mágico IA */}
-          {imagePreview && (
+          {/* Botón Mágico IA (analiza la portada) */}
+          {photos.length > 0 && (
             <button
               type="button"
               onClick={handleMagicFill}

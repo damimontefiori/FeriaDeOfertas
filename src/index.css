@@ -15,6 +15,14 @@ body {
   user-select: none;
 }
 
+/* Carruseles de fotos: se deslizan sin mostrar la barra de scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* En los campos sí: hay que poder escribir, seleccionar y pegar (en iPhone, sin esto no se puede escribir) */
 input,
 textarea,
