@@ -25,6 +25,7 @@ npm run preview
 - **No hay tests.** **`npm run lint` falla**: hay dependencias de ESLint 8 pero ningún archivo de configuración. Validá los cambios con `npm run build` + prueba manual en el navegador.
 - El build emite un warning de chunk > 500 kB (bundle único de ~930 kB, sobre todo Firebase + AWS SDK). Es conocido, no es un error.
 - Deploy: push a `main` → Netlify buildea solo (`netlify.toml`). No hay ramas de staging.
+- **Antes de cada commit que va a `main`: subí la versión** (`npm version <x> --no-git-tag-version`) y actualizá "Versión actual" en `SETUP_GUIDE.md` y los dos `vX` de la sección Versión de este archivo. Todo push a `main` es un deploy a producción, y el usuario confirma la entrega viendo la versión en el pie de la app. Detalle en Convenciones → Versión.
 - Sin `.env` la app arranca pero Firebase falla al hacer login. Las variables están documentadas en SETUP_GUIDE §5 (`.env.example` está desactualizado: le faltan `VITE_R2_PUBLIC_DOMAIN` y `OPENAI_API_KEY`).
 
 ## Mapa del código: dónde tocar qué
@@ -44,6 +45,7 @@ npm run preview
 | Subida, borrado y resolución de URLs de imágenes | `src/services/storage.js` (+ hook `src/hooks/useImageUrl.js` para mostrar una key) |
 | Compresión de imágenes en el navegador | `src/utils/image.js` (`compressImage`) |
 | Temas visuales, temas especiales (con fecha) y tema por defecto | `src/utils/themes.js` (+ `SnowEffect` / `LeafEffect` si el tema tiene animación) |
+| Destacar y ordenar productos: estrella en las cards del dueño, panel con arrastre, orden "Recomendados" | `src/components/ProductOrderPanel.jsx` (panel), `src/utils/productOrder.js` (reglas del orden), `ProductList.jsx` (estrella, guardado y orden del catálogo) |
 | Prompts y llamadas a OpenAI | `netlify/functions/analyze-image.js`, `netlify/functions/suggest-categories.js` |
 
 ## Convenciones
@@ -57,9 +59,9 @@ npm run preview
 - **Feedback al usuario:** `alert()` / `window.confirm()` para validaciones y errores, o un panel/modal inline para confirmaciones con contexto (ej. borrar categoría, marcar vendido). No hay librería de toasts.
 - **Estilos:** solo clases de Tailwind inline, sin CSS propio (salvo `index.css`) y con `tailwind.config.js` sin extender. Los colores de marca van como valores arbitrarios: `#252D61` (azul marino, primario), `#5A99CB` (azul), `#75D2C1` (menta). Los inputs llevan `text-base` para evitar el zoom automático de iOS. Modales con `fixed inset-0 bg-black/50|60 ... z-50`.
 - **Iconos:** `lucide-react`.
-- **Arrastrar y soltar:** `@dnd-kit/core` + `@dnd-kit/sortable` (por ahora solo en el modo "Ordenar" de `CategoryManager`). La manija lleva `touch-none` para que en el celular el arrastre no se confunda con el scroll; el resto de la fila sigue haciendo scroll normal.
+- **Arrastrar y soltar:** `@dnd-kit/core` + `@dnd-kit/sortable` (modo "Ordenar" de `CategoryManager` y destacados de `ProductOrderPanel`). La manija lleva `touch-none` para que en el celular el arrastre no se confunda con el scroll; el resto de la fila sigue haciendo scroll normal.
 - **Commits:** Conventional Commits en minúscula y en español: `feat: …`, `fix: …`, `style: …`, `refactor: …`, `chore: …`, `docs: …`.
-- **Versión:** la fuente de verdad es `version` en `package.json` (actual `0.7.1-beta`; actualizala con `npm version <x> --no-git-tag-version` para que también cambie `package-lock.json`). `vite.config.js` la inyecta como `import.meta.env.VITE_APP_VERSION`, pisando el `.env`, y se muestra en el pie de la app (`v0.7.1-beta`). **Subí la versión en cada entrega que se despliega** (funcionalidad nueva → minor, ajuste o fix → patch) y actualizá "Versión actual" en `SETUP_GUIDE.md`: el usuario la verifica en el pie de producción.
+- **Versión:** la fuente de verdad es `version` en `package.json` (actual `0.8.0-beta`; actualizala con `npm version <x> --no-git-tag-version` para que también cambie `package-lock.json`). `vite.config.js` la inyecta como `import.meta.env.VITE_APP_VERSION`, pisando el `.env`, y se muestra en el pie de la app (`v0.8.0-beta`). **Subí la versión en cada entrega que se despliega** (funcionalidad nueva → minor, ajuste o fix → patch) y actualizá "Versión actual" en `SETUP_GUIDE.md`: el usuario la verifica en el pie de producción.
 - **Documentación:** si cambiás funcionalidad, modelo de datos o variables de entorno, actualizá `SETUP_GUIDE.md` en el mismo cambio.
 
 ## Invariantes del dominio (no romper)
@@ -71,6 +73,7 @@ npm run preview
 - **Precio:** se guarda como `number`. La UI lo muestra con separador de miles `.` y lo limpia (`replace(/\./g, '')`) antes de guardar.
 - **Validaciones de la tienda** (nombre de 4 a 20 caracteres, CBU de exactamente 22 dígitos si se carga, alias en mayúsculas) están **duplicadas** en `CreateShop.jsx` y en `handleSaveSettings` de `App.jsx`. Si cambiás una, cambiá la otra.
 - **`status` del producto:** `available` | `sold` en la práctica (`pending` e `inactive` existen en el modelo pero ninguna UI los asigna). `getShopProducts` excluye `inactive`. El público **no** ve los `sold`. El dueño los ve en gris y siempre al final de la lista.
+- **Orden de productos (destacados):** `featuredRank` (number, menor = más arriba) y `demoted` (`true` = "al final") son campos **opcionales** de `products`: los productos viejos no los tienen, `addProduct` no los crea y `updateProduct` no los toca (editar no pierde el destacado). Nunca conviven: destacar limpia `demoted` y viceversa. Los ranks son de **toda la tienda**: un destacado va primero en su categoría y en "Todos". Reglas en `utils/productOrder.js`: comparar siempre con `compareShopOrder` / `isFeatured` / `isDemoted` (no leas los campos a mano). Destacar usa `getTopFeaturedRank` (queda primero); reordenar un grupo usa `reorderFeaturedRanks`, que reparte entre esos productos los ranks que ya tenían para no moverlos respecto de los destacados de otras categorías. Se guarda con `updateProductsPlacement` (no toca `updatedAt`). El orden "Recomendados" solo existe si algún producto disponible tiene destacado o "al final", y entonces es el orden por defecto.
 - **Categorías:** `shops.categories` es un `string[]` (máximo `MAX_CATEGORIES` = 30, nombres de hasta 30 caracteres, únicos sin importar mayúsculas), y el producto guarda el **nombre** en `category` (no hay IDs; `''` = sin categoría). **El orden del array es el que elige el vendedor** (modo "Ordenar" de `CategoryManager`) y se respeta en las pastillas del catálogo y en el selector del alta: no ordenes las categorías alfabéticamente ni por cantidad al mostrarlas. Por eso:
   - Borrar una categoría exige limpiar los productos (`clearCategoryFromProducts`).
   - Renombrar exige migrar los productos: usá `renameCategory`, que actualiza primero los productos y después la lista (conservando la posición). Ambas escriben en tandas de 500 (límite de `writeBatch`).

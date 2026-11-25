@@ -2,7 +2,7 @@
 
 > Catálogo digital mobile-first para vendedores informales. El vendedor crea su tienda en segundos, sube una foto y la IA redacta título y descripción. El cierre de venta ocurre por WhatsApp + transferencia (Alias/CBU).
 
-Versión actual: `0.7.1-beta`
+Versión actual: `0.8.0-beta`
 
 ---
 
@@ -47,6 +47,11 @@ Versión actual: `0.7.1-beta`
 - **Estado por defecto al crear un producto:** "Nuevo" si todos los productos disponibles de la tienda son nuevos; si no, el del último producto creado (recuerda la última opción elegida, en cualquier dispositivo). Tienda sin productos: "Usado". Al editar se respeta el estado del producto.
 - **Botón "atrás" del celular:** con el modal de configuración o el de alta/edición de producto abierto, "atrás" lo cierra en vez de salir del sitio (igual que en el catálogo, ver 2.2).
 - **Gestión de productos:** crear, editar, borrar, marcar **Vendido** (nota opcional del comprador + `soldAt`), volver a **Disponible** y compartir por WhatsApp. En la vista compacta, el botón "Gestionar" abre el detalle con todas estas acciones.
+- **Destacar y ordenar productos:** para dar protagonismo a algunos productos sin tener que ordenar todo el catálogo.
+  - **Destacar** (estrella): el producto se ve primero, en su categoría y en "Todos". Se hace con un toque en la ⭐ que el dueño ve sobre la foto de cada card (vista grande y compacta) o desde el panel. Lo último que se destaca queda arriba de los demás destacados.
+  - **Al final**: el producto se ve después de todos los demás (los vendidos siguen siendo los últimos). El dueño ve el aviso "Al final" en la card.
+  - **El resto** se ordena solo, de más nuevo a más viejo: un producto recién cargado aparece arriba del resto sin hacer nada.
+  - **Panel "Destacar y ordenar"** (botón arriba del catálogo del dueño): abre en la categoría que está filtrada, permite cambiarla, buscar por título (con más de 8 productos, sin importar tildes) y muestra tres secciones: Destacados (se **arrastran** desde la manija para elegir su orden), Resto y Al final. "Volver a ordenar por más nuevos" limpia destacados y "al final" de la vista elegida (con confirmación). Cada cambio se guarda al instante; si falla, vuelve atrás y avisa. "Atrás" del celular cierra el panel.
 
 ### 2.2 Comprador — Tienda pública (`/shop/:shopId` y `/shop/:shopId/p/:productId`)
 - Encabezado con el tema y el logo de la tienda (o un ícono si no tiene), más efectos decorativos (`SnowEffect` en Navidad, `LeafEffect` en Naturaleza) y un adorno sobre el ícono según el tema (🎅, 🌻, 🕊️).
@@ -58,7 +63,7 @@ Versión actual: `0.7.1-beta`
   - La vista inicial la elige la tienda; el comprador la cambia con el selector "Vista grande / Vista compacta".
   - **Paginación** con anterior/siguiente y números de página (con "…" si hay muchas); al cambiar de página se vuelve al inicio del catálogo. Cambiar filtro, orden o vista vuelve a la página 1.
 - **Filtro por categoría** (pills con contadores, en el orden que eligió el vendedor; con más de 10 categorías se muestran las 10 primeras y un botón "+N más"). Si hay productos con categoría y otros sin ella, aparece la pastilla **"Sin categoría"**: agrupa los que no tienen categoría o tienen una que ya no está en la lista de la tienda.
-- **Orden:** Más recientes / Precio menor / Nuevos primero (esta última solo si la tienda tiene productos nuevos y usados). Los vendidos siempre quedan al final.
+- **Orden:** Recomendados / Más recientes / Precio menor / Nuevos primero. **Recomendados** (destacados primero en el orden del vendedor, después el resto por más nuevos y al final los "al final") solo aparece si la tienda destacó o mandó al final algún producto, y en ese caso es el orden por defecto; si no, el defecto es Más recientes. "Nuevos primero" solo aparece si la tienda tiene productos nuevos y usados. Los vendidos siempre quedan al final.
 - **Pastilla Nuevo/Usado:** se muestra en las cards y en el detalle, salvo que **todos** los productos disponibles sean nuevos (en ese caso no aporta nada y se oculta). Con al menos un usado se muestran todas. No requiere configuración.
 - **Detalle de producto (modal):** se abre desde la vista compacta o por deep link `/shop/:shopId/p/:productId` (se usa al compartir). Tiene las mismas acciones que la card: Comprar (si está habilitado), Preguntar y Compartir.
 - **Botón "atrás" del celular:**
@@ -105,6 +110,7 @@ src/
     CreateShop.jsx        Onboarding / alta de tienda
     AddProduct.jsx        Modal alta+edición de producto y "Autocompletar con IA"
     ProductList.jsx       Catálogo: vistas grande/compacta, paginación, filtros, orden y modales de detalle/compra/venta
+    ProductOrderPanel.jsx Modal "Destacar y ordenar" del vendedor (destacados arrastrables, resto y al final)
     CategoryManager.jsx   Pestaña "Categorías": alta, edición, borrado, orden y sugerencia con IA
     ShopCustomization.jsx Pestaña "Personalizar": logo, tema, vista inicial y botón Comprar
     SnowEffect.jsx        Decoración tema Navidad
@@ -126,6 +132,7 @@ src/
     themes.js             Temas (clases de Tailwind por zona), temas especiales con fecha y resolución del tema efectivo (resolveTheme)
     image.js              compressImage: redimensionado/recompresión en el navegador
     maps.js               getMapsSearchUrl: link de Google Maps para la zona de la tienda
+    productOrder.js       Orden "Recomendados": destacados (featuredRank), resto por más nuevos y "al final" (demoted)
 netlify/functions/
   analyze-image.js        IA: foto → título/descripción/categoría
   suggest-categories.js   IA: productos → categorías + asignaciones
@@ -184,13 +191,15 @@ netlify/functions/
 | `images` | string[] | keys de R2 (o URLs absolutas legacy) |
 | `status` | string | `available` \| `pending` \| `sold` \| `inactive` |
 | `buyerInfo` | string | nota al marcar vendido |
+| `featuredRank` | number \| null | Destacado: menor = más arriba (en toda la tienda). Ausente o `null` = no destacado |
+| `demoted` | boolean | `true` = "al final". Nunca junto con `featuredRank` |
 | `createdAt` / `updatedAt` / `soldAt` | timestamp | |
 
 ### `orders/{autoId}` — definida en `db.js` pero **sin uso actual**
 `buyerId`, `shopId`, `productId`, `productTitle`, `price`, `status: 'pending_payment'`, `createdAt`.
 
 ### API de `services/db.js`
-`createUserProfile`, `getUserProfile`, `createShop`, `getShopByOwner`, `getShopById`, `updateShop`, `addProduct`, `getShopProducts`, `updateProduct`, `deleteProduct`, `updateProductStatus`, `updateShopCategories`, `batchUpdateProductCategories`, `clearCategoryFromProducts`, `renameCategory`, `createOrder`.
+`createUserProfile`, `getUserProfile`, `createShop`, `getShopByOwner`, `getShopById`, `updateShop`, `addProduct`, `getShopProducts`, `updateProduct`, `deleteProduct`, `updateProductStatus`, `updateShopCategories`, `batchUpdateProductCategories`, `updateProductsPlacement`, `clearCategoryFromProducts`, `renameCategory`, `createOrder`.
 
 > `getShopProducts(shopId)` filtra `status in ['available','pending','sold']` — los `inactive` nunca se listan. El filtrado dueño/público, el orden y la paginación se resuelven en el cliente.
 > `clearCategoryFromProducts` y `renameCategory` actualizan los productos en tandas de hasta 500 escrituras (límite de `writeBatch`).

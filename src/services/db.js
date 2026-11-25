@@ -201,6 +201,18 @@ const reassignProductsCategory = async (shopId, fromCategory, toCategory) => {
   }
 };
 
+// Lugar de cada producto en el orden de la tienda (ver utils/productOrder.js): destacado (featuredRank) o "al final"
+// (demoted). No toca updatedAt: ordenar no es editar el producto. Tandas de 500 por el límite de writeBatch.
+export const updateProductsPlacement = async (updates) => {
+  for (let i = 0; i < updates.length; i += 500) {
+    const batch = writeBatch(db);
+    updates.slice(i, i + 500).forEach(({ productId, featuredRank, demoted }) => {
+      batch.update(doc(db, "products", productId), { featuredRank, demoted });
+    });
+    await batch.commit();
+  }
+};
+
 export const clearCategoryFromProducts = (shopId, categoryName) =>
   reassignProductsCategory(shopId, categoryName, '');
 

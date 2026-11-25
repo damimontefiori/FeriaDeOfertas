@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getShopProducts, updateProductStatus } from '../services/db';
+import { getShopProducts, updateProductStatus, updateProductsPlacement } from '../services/db';
 import { getImageUrl } from '../services/storage';
 import { themes, DEFAULT_THEME } from '../utils/themes';
 import { useCloseOnBack } from '../hooks/useCloseOnBack';
-import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
+import { useLogger } from '../context/LoggerContext';
+import { isFeatured, isDemoted, hasPlacement, compareShopOrder, compareRecent, getTopFeaturedRank, reorderFeaturedRanks } from '../utils/productOrder';
+import ProductOrderPanel from './ProductOrderPanel';
+import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, Star, ArrowDownToLine } from 'lucide-react';
 
 // Productos por página. Son múltiplos de las columnas de cada vista (grande: 1-4, compacta: 2-6)
 // para que la última fila de cada página quede completa.
@@ -34,7 +37,9 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
   const [expandedProductId, setExpandedProductId] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [sortBy, setSortBy] = useState('recent');
+  const [sortBy, setSortBy] = useState(null); // null = orden por defecto ("Recomendados" si hay destacados o "al final")
+  const [orderPanelOpen, setOrderPanelOpen] = useState(false);
+  const { addLog } = useLogger();
   const [viewMode, setViewMode] = useState(defaultView);
   const [page, setPage] = useState(1);
   const listTopRef = useRef(null);
@@ -271,27 +276,66 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
   useCloseOnBack(Boolean(lightboxProduct), () => setLightboxProduct(null));
   useCloseOnBack(soldModalOpen, () => setSoldModalOpen(false));
 
-  const getTimestampValue = (timestamp) => {
-    if (!timestamp) return 0;
-    if (typeof timestamp.seconds === 'number') return timestamp.seconds;
-    return Math.floor(new Date(timestamp).getTime() / 1000) || 0;
+  // --- Destacados y "al final" (orden de la tienda, ver utils/productOrder.js) ---
+  // Se aplica primero en pantalla y se guarda en Firestore; si falla, se vuelve atrás.
+  // changes: [{ id, featuredRank (number | null), demoted (boolean) }]
+  const applyPlacements = async (changes) => {
+    if (changes.length === 0) return;
+    const changesById = new Map(changes.map(change => [change.id, change]));
+    const previous = new Map(
+      products
+        .filter(p => changesById.has(p.id))
+        .map(p => [p.id, { featuredRank: isFeatured(p) ? p.featuredRank : null, demoted: p.demoted === true }])
+    );
+    const withPlacement = (list, placements) => list.map(p => (
+      placements.has(p.id) ? { ...p, featuredRank: placements.get(p.id).featuredRank, demoted: placements.get(p.id).demoted } : p
+    ));
+    setProducts(prev => withPlacement(prev, changesById));
+    try {
+      await updateProductsPlacement(changes.map(({ id, featuredRank, demoted }) => ({ productId: id, featuredRank, demoted })));
+    } catch (error) {
+      addLog(`Error al guardar el orden de productos: ${error.message}`, 'error');
+      setProducts(prev => withPlacement(prev, previous));
+      alert('No se pudo guardar el orden. Revisá tu conexión e intentá de nuevo.');
+    }
   };
+
+  // Destacar deja el producto primero entre todos los destacados; quitarlo lo devuelve al resto (por más nuevos)
+  const toggleFeatured = (product) => applyPlacements([
+    isFeatured(product)
+      ? { id: product.id, featuredRank: null, demoted: false }
+      : { id: product.id, featuredRank: getTopFeaturedRank(products), demoted: false }
+  ]);
+
+  const toggleDemoted = (product) => applyPlacements([
+    { id: product.id, featuredRank: null, demoted: !isDemoted(product) }
+  ]);
+
+  const reorderFeatured = (orderedProducts) => applyPlacements(reorderFeaturedRanks(orderedProducts));
+
+  const clearPlacements = (list) => applyPlacements(
+    list.filter(hasPlacement).map(p => ({ id: p.id, featuredRank: null, demoted: false }))
+  );
 
   const compareProducts = (firstProduct, secondProduct) => {
     if (firstProduct.status === 'sold' && secondProduct.status !== 'sold') return 1;
     if (firstProduct.status !== 'sold' && secondProduct.status === 'sold') return -1;
 
-    if (sortBy === 'price-asc') {
+    if (activeSort === 'featured') {
+      return compareShopOrder(firstProduct, secondProduct);
+    }
+
+    if (activeSort === 'price-asc') {
       return Number(firstProduct.price) - Number(secondProduct.price);
     }
 
-    if (sortBy === 'new-first') {
+    if (activeSort === 'new-first') {
       const firstIsNew = firstProduct.condition === 'new' ? 1 : 0;
       const secondIsNew = secondProduct.condition === 'new' ? 1 : 0;
       if (firstIsNew !== secondIsNew) return secondIsNew - firstIsNew;
     }
 
-    return getTimestampValue(secondProduct.createdAt) - getTimestampValue(firstProduct.createdAt);
+    return compareRecent(firstProduct, secondProduct);
   };
 
   // --- Filtros, orden y paginación ---
@@ -335,6 +379,27 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
     filteredProducts = visibleProducts.filter(p => p.category === activeCategory);
   }
 
+  // Pastilla Nuevo/Usado: si todos los productos disponibles son nuevos, "Nuevo" en cada card no aporta nada y se oculta.
+  // "Usado" sí informa (el comprador asume nuevo), así que con al menos un usado se muestran todas.
+  // Se calcula sobre toda la tienda (no sobre el filtro) para que no aparezca y desaparezca al cambiar de categoría.
+  const availableProducts = products.filter(p => p.status !== 'sold');
+  const hasUsedProducts = availableProducts.some(p => p.condition !== 'new');
+  const hasNewProducts = availableProducts.some(p => p.condition === 'new');
+  const showConditionBadge = hasUsedProducts;
+  // "Recomendados" (destacados primero, "al final" últimos) solo existe si el vendedor usó alguno de los dos
+  const hasShopOrder = availableProducts.some(hasPlacement);
+
+  const sortOptions = [
+    ...(hasShopOrder ? [{ value: 'featured', label: 'Recomendados' }] : []),
+    { value: 'recent', label: 'Más recientes' },
+    { value: 'price-asc', label: 'Precio menor' },
+    // "Nuevos primero" solo ordena algo si la tienda mezcla nuevos y usados
+    ...(hasNewProducts && hasUsedProducts ? [{ value: 'new-first', label: 'Nuevos primero' }] : [])
+  ];
+  // Por defecto (o si el orden elegido ya no está disponible): "Recomendados" si existe; si no, "Más recientes"
+  const defaultSort = hasShopOrder ? 'featured' : 'recent';
+  const activeSort = sortOptions.some(option => option.value === sortBy) ? sortBy : defaultSort;
+
   const sortedProducts = [...filteredProducts].sort(compareProducts);
 
   const pageSize = isCompact ? PAGE_SIZE.compact : PAGE_SIZE.grid;
@@ -351,22 +416,13 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
   }
   const hiddenPillsCount = pillCategories.length - shownPillCategories.length;
 
-  // Pastilla Nuevo/Usado: si todos los productos disponibles son nuevos, "Nuevo" en cada card no aporta nada y se oculta.
-  // "Usado" sí informa (el comprador asume nuevo), así que con al menos un usado se muestran todas.
-  // Se calcula sobre toda la tienda (no sobre el filtro) para que no aparezca y desaparezca al cambiar de categoría.
-  const availableProducts = products.filter(p => p.status !== 'sold');
-  const hasUsedProducts = availableProducts.some(p => p.condition !== 'new');
-  const hasNewProducts = availableProducts.some(p => p.condition === 'new');
-  const showConditionBadge = hasUsedProducts;
-
-  const sortOptions = [
-    { value: 'recent', label: 'Más recientes' },
-    { value: 'price-asc', label: 'Precio menor' },
-    // "Nuevos primero" solo ordena algo si la tienda mezcla nuevos y usados
-    ...(hasNewProducts && hasUsedProducts ? [{ value: 'new-first', label: 'Nuevos primero' }] : [])
+  // Vistas del panel "Destacar y ordenar": las mismas que las pastillas, en el mismo orden
+  const orderPanelViews = [
+    { key: 'all', label: 'Todos', match: () => true },
+    ...pillCategories.map(cat => ({ key: `cat:${cat}`, label: cat, match: (p) => p.category === cat })),
+    ...(showUncategorizedPill ? [{ key: 'none', label: 'Sin categoría', match: (p) => !hasValidCategory(p) }] : [])
   ];
-  // Si el orden elegido ya no está disponible, se marca "Más recientes" (con todos iguales, "Nuevos primero" ordena igual)
-  const activeSort = sortOptions.some(option => option.value === sortBy) ? sortBy : 'recent';
+  const orderPanelInitialView = activeCategory === null ? 'all' : activeCategory === UNCATEGORIZED ? 'none' : `cat:${activeCategory}`;
 
   const selectCategory = (category) => {
     setSelectedCategory(category);
@@ -495,6 +551,35 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
     );
   };
 
+  // Estrella del dueño sobre la foto: destaca (o quita el destacado) con un toque. Los vendidos no se ordenan.
+  const renderFeatureToggle = (product, position) => {
+    if (!isOwner || product.status === 'sold') return null;
+    const featured = isFeatured(product);
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); toggleFeatured(product); }}
+        aria-pressed={featured}
+        aria-label={featured ? `Quitar destacado de ${product.title}` : `Destacar ${product.title}`}
+        title={featured ? 'Destacado: se ve primero. Tocá para quitarlo' : 'Destacar: que se vea primero'}
+        className={`absolute ${position} z-10 p-1.5 rounded-full shadow-sm backdrop-blur-sm transition-colors ${
+          featured ? 'bg-amber-400 text-white hover:bg-amber-500' : 'bg-white/90 text-gray-500 hover:text-amber-500 hover:bg-white'
+        }`}
+      >
+        <Star size={16} fill={featured ? 'currentColor' : 'none'} />
+      </button>
+    );
+  };
+
+  // Aviso para el dueño de que el producto está "al final" (explica por qué aparece último)
+  const renderDemotedChip = (product, position) => (
+    isOwner && product.status !== 'sold' && isDemoted(product) ? (
+      <span className={`absolute ${position} px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-gray-700/90 text-white flex items-center gap-1`}>
+        <ArrowDownToLine size={10} /> Al final
+      </span>
+    ) : null
+  );
+
   // Único botón de la card compacta; el resto de las acciones está en el modal de detalle
   const renderCompactAction = (product) => {
     const base = "w-full py-1.5 sm:py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-1.5";
@@ -619,18 +704,43 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
           </div>
         </div>
 
-        <p className={`text-sm ${theme.label}`} aria-live="polite">
-          Mostrando {pageStart + 1}–{pageStart + pageProducts.length} de {sortedProducts.length} producto{sortedProducts.length === 1 ? '' : 's'}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className={`text-sm ${theme.label}`} aria-live="polite">
+            Mostrando {pageStart + 1}–{pageStart + pageProducts.length} de {sortedProducts.length} producto{sortedProducts.length === 1 ? '' : 's'}
+          </p>
+          {isOwner && availableProducts.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setOrderPanelOpen(true)}
+              className="px-3 py-1.5 rounded-lg text-sm font-bold bg-white text-[#252D61] border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors flex items-center gap-1.5"
+            >
+              <Star size={16} className="text-amber-500" fill="currentColor" /> Destacar y ordenar
+            </button>
+          )}
+        </div>
       </div>
+
+      {orderPanelOpen && (
+        <ProductOrderPanel
+          products={availableProducts}
+          views={orderPanelViews}
+          initialViewKey={orderPanelInitialView}
+          onClose={() => setOrderPanelOpen(false)}
+          onToggleFeatured={toggleFeatured}
+          onToggleDemoted={toggleDemoted}
+          onReorderFeatured={reorderFeatured}
+          onClearPlacements={clearPlacements}
+        />
+      )}
 
       {isCompact ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3">
           {pageProducts.map((product) => (
             <div
               key={product.id}
-              className={`bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden border border-gray-100 flex flex-col ${product.status === 'sold' ? 'opacity-80' : ''}`}
+              className={`relative bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden border border-gray-100 flex flex-col ${product.status === 'sold' ? 'opacity-80' : ''}`}
             >
+              {renderFeatureToggle(product, 'top-1.5 right-1.5')}
               <button
                 type="button"
                 onClick={() => setSelectedProductView(product)}
@@ -657,6 +767,7 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
                       {product.condition === 'new' ? 'Nuevo' : 'Usado'}
                     </span>
                   )}
+                  {renderDemotedChip(product, 'bottom-1.5 left-1.5')}
                 </div>
                 <div className="p-2 sm:p-2.5 w-full">
                   <h3 className="text-xs sm:text-sm font-medium text-gray-800 line-clamp-2 leading-snug min-h-[2.5em]">{product.title}</h3>
@@ -706,6 +817,9 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
                       {product.condition === 'new' ? 'Nuevo ✨' : 'Usado'}
                   </div>
               )}
+
+              {renderFeatureToggle(product, 'bottom-2 left-2')}
+              {renderDemotedChip(product, 'bottom-3 left-11')}
 
               {product.finalImageUrl && (
                 <button
