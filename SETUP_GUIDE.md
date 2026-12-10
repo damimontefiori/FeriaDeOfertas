@@ -2,7 +2,7 @@
 
 > Catálogo digital mobile-first para vendedores informales. El vendedor crea su tienda en segundos, sube una foto y la IA redacta título y descripción. El cierre de venta ocurre por WhatsApp + transferencia (Alias/CBU).
 
-Versión actual: `0.10.1-beta`
+Versión actual: `0.11.0-beta`
 
 ---
 
@@ -62,7 +62,8 @@ Versión actual: `0.10.1-beta`
 - **Catálogo:** los productos vendidos **no** se muestran al público.
   - **Vista grande:** grilla 1→4 columnas, 12 productos por página. Click en la card la expande in-place (imagen 4:5 + descripción completa). Con más de una foto, la card es un carrusel: se desliza con el dedo (o con flechas en la compu) y unos puntos indican la foto; "Ver foto completa" abre en la foto que se estaba viendo.
   - **Vista compacta:** grilla 2→6 columnas, 24 productos por página. Card con la portada (y un contador de fotos si tiene más de una), título, precio y un único botón ("Comprar", o "Consultar" si la tienda ocultó Comprar). Click en la card abre el detalle.
-  - La vista inicial la elige la tienda; el comprador la cambia con el selector "Vista grande / Vista compacta".
+  - **Vista TikTok:** los productos a pantalla completa, de a uno, sobre fondo negro. Deslizar a la izquierda pasa al siguiente y a la derecha vuelve al anterior (en la compu, flechas en pantalla o del teclado). Las fotos de un producto se pasan tocando la mitad derecha (siguiente) o izquierda (anterior), con barritas arriba como en las historias. Abajo: estado, categoría, título, precio, descripción ("más" si es larga) y el botón Comprar (o "Preguntar por WhatsApp" si la tienda ocultó Comprar); a la derecha, Consultar y Compartir. El dueño ve "Gestionar", que abre el detalle con sus acciones. Respeta la categoría y el orden elegidos, arranca en el primer producto de la página que se estaba viendo y termina con "¡Viste todos los productos!". Muestra "1 / N", la barra del navegador se pone negra y "atrás" la cierra. Solo dibuja el producto actual y sus vecinos, así anda ágil con cientos de productos.
+  - La vista inicial (grande o compacta) la elige la tienda; el comprador la cambia con el selector "Grande / Compacta / TikTok" (TikTok se abre encima del catálogo).
   - **Paginación** con anterior/siguiente y números de página (con "…" si hay muchas); al cambiar de página se vuelve al inicio del catálogo. Cambiar filtro, orden o vista vuelve a la página 1.
 - **Filtro por categoría** (pills con contadores, en el orden que eligió el vendedor; con más de 10 categorías se muestran las 10 primeras y un botón "+N más"). Si hay productos con categoría y otros sin ella, aparece la pastilla **"Sin categoría"**: agrupa los que no tienen categoría o tienen una que ya no está en la lista de la tienda.
 - **Orden:** Recomendados / Más recientes / Precio menor / Nuevos primero. **Recomendados** (el orden que eligió el vendedor) solo aparece si la tienda ordenó algún producto, y en ese caso es el orden por defecto; si no, el defecto es Más recientes. "Nuevos primero" solo aparece si la tienda tiene productos nuevos y usados. Los vendidos siempre quedan al final.
@@ -115,6 +116,7 @@ src/
     CreateShop.jsx        Onboarding / alta de tienda
     AddProduct.jsx        Modal alta+edición de producto (hasta 3 fotos, portada) y "Autocompletar con IA"
     PhotoCarousel.jsx     Carrusel de fotos (card grande, detalle y foto completa)
+    SwipeView.jsx         Vista TikTok: productos a pantalla completa, deslizar para pasar
     ProductList.jsx       Catálogo: vistas grande/compacta, paginación, filtros, orden y modales de detalle/compra/venta
     ProductOrderPanel.jsx Modal "Destacar y ordenar" del vendedor (lista con flechas y arrastre)
     CategoryManager.jsx   Pestaña "Categorías": alta, edición, borrado, orden y sugerencia con IA

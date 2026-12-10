@@ -38,6 +38,7 @@ npm run preview
 | Catálogo: vistas grande/compacta, paginación (`PAGE_SIZE`), filtros, orden, modales de detalle / compra / venta / lightbox, mensajes de WhatsApp, deep link a Mercado Pago | `src/components/ProductList.jsx` (la usan **dueño y público**, según la prop `isOwner`) |
 | Alta/edición de producto (hasta 3 fotos, portada), llamada a `analyze-image` | `src/components/AddProduct.jsx` (+ `MAX_PRODUCT_PHOTOS` y `PRODUCT_PHOTO_OPTIONS` en `src/utils/image.js`) |
 | Carrusel de fotos (card grande, detalle, foto completa) | `src/components/PhotoCarousel.jsx` |
+| Vista TikTok (pantalla completa, deslizar entre productos, tocar para cambiar de foto) | `src/components/SwipeView.jsx` (se abre desde el selector de vista de `ProductList`; va antes de los otros modales en el JSX para que el pago o el detalle que abre queden encima) |
 | Vista previa de los links compartidos (foto, título y precio en WhatsApp y redes) | `netlify/edge-functions/link-preview.js` |
 | Onboarding / alta de tienda | `src/components/CreateShop.jsx` |
 | Página pública de la tienda (encabezado con tema y logo, ubicación con link al mapa) | `src/pages/ShopView.jsx` (+ `src/utils/maps.js` para el link de Google Maps) |
@@ -65,7 +66,7 @@ npm run preview
 - **Iconos:** `lucide-react`.
 - **Arrastrar y soltar:** `@dnd-kit/core` + `@dnd-kit/sortable` (modo "Ordenar" de `CategoryManager` y lista de `ProductOrderPanel`). La manija lleva `touch-none` para que en el celular el arrastre no se confunda con el scroll; el resto de la fila sigue haciendo scroll normal.
 - **Commits:** Conventional Commits en minúscula y en español: `feat: …`, `fix: …`, `style: …`, `refactor: …`, `chore: …`, `docs: …`.
-- **Versión:** la fuente de verdad es `version` en `package.json` (actual `0.10.1-beta`; actualizala con `npm version <x> --no-git-tag-version` para que también cambie `package-lock.json`). `vite.config.js` la inyecta como `import.meta.env.VITE_APP_VERSION`, pisando el `.env`, y se muestra en el pie de la app (`v0.10.1-beta`). **Subí la versión en cada entrega que se despliega** (funcionalidad nueva → minor, ajuste o fix → patch) y actualizá "Versión actual" en `SETUP_GUIDE.md`: el usuario la verifica en el pie de producción.
+- **Versión:** la fuente de verdad es `version` en `package.json` (actual `0.11.0-beta`; actualizala con `npm version <x> --no-git-tag-version` para que también cambie `package-lock.json`). `vite.config.js` la inyecta como `import.meta.env.VITE_APP_VERSION`, pisando el `.env`, y se muestra en el pie de la app (`v0.11.0-beta`). **Subí la versión en cada entrega que se despliega** (funcionalidad nueva → minor, ajuste o fix → patch) y actualizá "Versión actual" en `SETUP_GUIDE.md`: el usuario la verifica en el pie de producción.
 - **Documentación:** si cambiás funcionalidad, modelo de datos o variables de entorno, actualizá `SETUP_GUIDE.md` en el mismo cambio.
 
 ## Invariantes del dominio (no romper)

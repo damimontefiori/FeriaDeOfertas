@@ -7,8 +7,9 @@ import { useLogger } from '../context/LoggerContext';
 import { hasCustomOrder, isPinnedTop, compareShopOrder, compareRecent, getTopPosition, getBottomPosition, getMovePlacement } from '../utils/productOrder';
 import ProductOrderPanel from './ProductOrderPanel';
 import PhotoCarousel from './PhotoCarousel';
+import SwipeView from './SwipeView';
 import { MAX_PRODUCT_PHOTOS } from '../utils/image';
-import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, ArrowUpDown, Camera } from 'lucide-react';
+import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, ArrowUpDown, Camera, Smartphone } from 'lucide-react';
 
 // Productos por página. Son múltiplos de las columnas de cada vista (grande: 1-4, compacta: 2-6)
 // para que la última fila de cada página quede completa.
@@ -41,6 +42,8 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [sortBy, setSortBy] = useState(null); // null = orden por defecto ("Recomendados" si hay destacados o "al final")
   const [orderPanelOpen, setOrderPanelOpen] = useState(false);
+  // Vista TikTok (pantalla completa): índice del producto con el que arranca; null = cerrada
+  const [swipeStart, setSwipeStart] = useState(null);
   const { addLog } = useLogger();
   const [viewMode, setViewMode] = useState(defaultView);
   const [page, setPage] = useState(1);
@@ -671,20 +674,28 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
 
         {/* BARRA DE VISTA Y ORDEN */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div role="group" aria-label="Cambiar vista" className="grid grid-cols-2 bg-gray-100 rounded-lg p-1 w-full sm:w-auto">
+          <div role="group" aria-label="Cambiar vista" className="grid grid-cols-3 bg-gray-100 rounded-lg p-1 w-full sm:w-auto">
             <button
               onClick={() => changeView('grid')}
               aria-pressed={!isCompact}
               className={`px-3 py-1.5 rounded-md text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${!isCompact ? `${theme.pillAlt} shadow-sm` : 'text-gray-500 hover:text-gray-700'}`}
             >
-              <LayoutGrid size={16} /> Vista grande
+              <LayoutGrid size={16} /> Grande
             </button>
             <button
               onClick={() => changeView('compact')}
               aria-pressed={isCompact}
               className={`px-3 py-1.5 rounded-md text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${isCompact ? `${theme.pillAlt} shadow-sm` : 'text-gray-500 hover:text-gray-700'}`}
             >
-              <Grid3x3 size={16} /> Vista compacta
+              <Grid3x3 size={16} /> Compacta
+            </button>
+            {/* Vista TikTok: los productos a pantalla completa, desde el primero de la página que se está viendo */}
+            <button
+              onClick={() => setSwipeStart(pageStart)}
+              aria-label="Vista TikTok: productos a pantalla completa"
+              className="px-3 py-1.5 rounded-md text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-gray-500 hover:text-gray-700"
+            >
+              <Smartphone size={16} /> TikTok
             </button>
           </div>
 
@@ -719,6 +730,24 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
           )}
         </div>
       </div>
+
+      {/* Va antes de los otros modales: el pago o el detalle que se abren desde acá quedan encima */}
+      {swipeStart !== null && (
+        <SwipeView
+          products={sortedProducts}
+          initialIndex={swipeStart}
+          onClose={() => setSwipeStart(null)}
+          isOwner={isOwner}
+          showBuyButton={showBuyButton}
+          showConditionBadge={showConditionBadge}
+          hasValidCategory={hasValidCategory}
+          formatPrice={formatPrice}
+          onBuy={handleBuy}
+          onAsk={(product) => openWhatsApp(product, 'inquiry')}
+          onShare={shareProductOnWhatsApp}
+          onManage={setSelectedProductView}
+        />
+      )}
 
       {orderPanelOpen && (
         <ProductOrderPanel
