@@ -2,7 +2,7 @@
 
 > Catálogo digital mobile-first para vendedores informales. El vendedor crea su tienda en segundos, sube una foto y la IA redacta título y descripción. El cierre de venta ocurre por WhatsApp + transferencia (Alias/CBU).
 
-Versión actual: `0.10.0-beta`
+Versión actual: `0.10.1-beta`
 
 ---
 
@@ -48,8 +48,8 @@ Versión actual: `0.10.0-beta`
 - **Botón "atrás" del celular:** con el modal de configuración o el de alta/edición de producto abierto, "atrás" lo cierra en vez de salir del sitio (igual que en el catálogo, ver 2.2).
 - **Gestión de productos:** crear, editar, borrar, marcar **Vendido** (nota opcional del comprador + `soldAt`), volver a **Disponible** y compartir por WhatsApp. En la vista compacta, el botón "Gestionar" abre el detalle con todas estas acciones.
 - **Fotos del producto:** hasta **3** por producto; la primera es la **portada** (la que se ve en las cards, la que analiza "Autocompletar con IA" y la que aparece al compartir el link). En el alta y la edición se pueden elegir varias de una vez (si se eligen de más, se agregan las primeras y avisa), quitar cualquiera y tocar "Hacer portada" para pasar una adelante. Se comprimen al elegirlas, igual que antes: JPEG de hasta 1200 px con calidad 0.8; solo si la foto comprimida pasa los 300 KB (fotos con mucho detalle) se reintenta con 0.7, para ahorrar espacio en R2 y que WhatsApp la acepte en la vista previa. Al guardar una edición, las fotos quitadas se borran de R2.
-- **Destacar y ordenar productos:** el vendedor ordena todo su catálogo como quiera; los compradores lo ven en ese orden.
-  - **Flecha ↑ (arriba de todo)** y **flecha ↓ (abajo de todo)**: sobre la foto de cada card del dueño (vista grande y compacta) y en cada fila del panel. Lo que se manda arriba queda arriba aunque después se carguen productos nuevos; lo que se manda abajo queda último. Al usar ↑ en una card, el catálogo vuelve a la primera página, donde queda el producto. ↑ se apaga en el primero (si ya está fijo arriba) y ↓ en el último; los vendidos no tienen flechas.
+- **Destacar y ordenar productos:** el vendedor ordena todo su catálogo como quiera, solo desde el panel "Destacar y ordenar" (las cards del catálogo no tienen controles de orden); los compradores lo ven en ese orden.
+  - **Flecha ↑ (arriba de todo)** y **flecha ↓ (abajo de todo)** en cada fila del panel. Lo que se manda arriba queda arriba aunque después se carguen productos nuevos; lo que se manda abajo queda último. ↑ se apaga en el primero (si ya está fijo arriba) y ↓ en el último. Los vendidos no aparecen en el panel.
   - **Lo que no se ordenó** va de más nuevo a más viejo. Un producto recién cargado entra debajo de los que se mandaron arriba de todo y arriba del resto.
   - **Panel "Destacar y ordenar"** (botón arriba del catálogo del dueño): una sola lista con el orden de la tienda, igual a la que ven los compradores. Abre en la categoría que está filtrada, permite cambiarla y buscar por título (con más de 8 productos, sin importar tildes). Cualquier producto se **arrastra** desde su manija para ubicarlo donde se quiera; en una categoría, los productos de las otras no se mueven. Muestra de a 50 productos ("Mostrar más"), para que siga ágil con catálogos grandes. "Volver a ordenar por más nuevos" borra el orden de la vista elegida (con confirmación). Cada cambio se guarda al instante; si falla, vuelve atrás y avisa. "Atrás" del celular cierra el panel.
 

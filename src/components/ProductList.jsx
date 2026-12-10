@@ -8,7 +8,7 @@ import { hasCustomOrder, isPinnedTop, compareShopOrder, compareRecent, getTopPos
 import ProductOrderPanel from './ProductOrderPanel';
 import PhotoCarousel from './PhotoCarousel';
 import { MAX_PRODUCT_PHOTOS } from '../utils/image';
-import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, ArrowUpDown, ArrowUpToLine, ArrowDownToLine, Camera } from 'lucide-react';
+import { Trash2, Edit, ShoppingCart, ExternalLink, Copy, Check, Wallet, MessageCircle, Archive, User, RotateCcw, X, Calendar, Share2, Maximize2, LayoutGrid, Grid3x3, ChevronLeft, ChevronRight, Settings2, ArrowUpDown, Camera } from 'lucide-react';
 
 // Productos por página. Son múltiplos de las columnas de cada vista (grande: 1-4, compacta: 2-6)
 // para que la última fila de cada página quede completa.
@@ -319,6 +319,7 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
     }
   };
 
+  // Flechas del panel "Destacar y ordenar" (todo el orden se hace desde ahí).
   // ↑ ya no hace falta si el producto es el primero y ya está fijo arriba de todo; ↓, si ya es el último
   const isAtTop = (product) => firstInShop?.id === product.id && isPinnedTop(product);
   const isAtBottom = (product) => lastInShop?.id === product.id;
@@ -579,47 +580,6 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
     );
   };
 
-  // Flechas del dueño sobre la foto: mandar el producto arriba o abajo de todo (los vendidos no se ordenan).
-  // Al mandarlo arriba se vuelve a la primera página, donde queda el producto. Se muestra el orden de la tienda.
-  const handleCardMoveTop = (product) => {
-    if (!moveToTop(product)) return;
-    setSortBy('featured');
-    changePage(1);
-  };
-  const handleCardMoveBottom = (product) => {
-    if (moveToBottom(product)) setSortBy('featured');
-  };
-
-  const renderMoveButtons = (product, position) => {
-    if (!isOwner || product.status === 'sold') return null;
-    const buttonClass = 'p-1.5 rounded-full shadow-sm backdrop-blur-sm bg-white/90 text-gray-600 hover:bg-white hover:text-[#252D61] transition-colors disabled:opacity-40 disabled:cursor-default';
-    return (
-      // El contenedor frena el toque: aunque una flecha esté apagada, no expande la card
-      <div className={`absolute ${position} z-10 flex gap-1.5`} onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          onClick={() => handleCardMoveTop(product)}
-          disabled={isAtTop(product)}
-          aria-label={`Mandar arriba de todo: ${product.title}`}
-          title="Arriba de todo"
-          className={buttonClass}
-        >
-          <ArrowUpToLine size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleCardMoveBottom(product)}
-          disabled={isAtBottom(product)}
-          aria-label={`Mandar abajo de todo: ${product.title}`}
-          title="Abajo de todo"
-          className={buttonClass}
-        >
-          <ArrowDownToLine size={16} />
-        </button>
-      </div>
-    );
-  };
-
   // Único botón de la card compacta; el resto de las acciones está en el modal de detalle
   const renderCompactAction = (product) => {
     const base = "w-full py-1.5 sm:py-2 px-2 rounded-lg text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-1.5";
@@ -782,7 +742,6 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
               key={product.id}
               className={`relative bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden border border-gray-100 flex flex-col ${product.status === 'sold' ? 'opacity-80' : ''}`}
             >
-              {renderMoveButtons(product, 'top-1.5 right-1.5')}
               <button
                 type="button"
                 onClick={() => setSelectedProductView(product)}
@@ -868,7 +827,6 @@ const ProductList = ({ shopId, refreshTrigger, isOwner, onEdit, onDelete, shopDa
                   </div>
               )}
 
-              {renderMoveButtons(product, 'bottom-2 left-2')}
 
               {product.finalImageUrl && (
                 <button
